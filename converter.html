@@ -510,7 +510,7 @@ function boxHtml(cfg,a){
     const sp=raw('sexPosition'),sfw=!sp||/^(n\/?a|-|없음|sfw)$/i.test(sp);
     const con=/^(착용|on|true|1|o|yes)$/i.test(raw('condom'));
     const dot=`<span class="${p}-dot">·</span>`;
-    const sex=`<span class="${p}-lust">${E(lust)}</span>${dot}`+(sfw
+    const sex=(cfg.noLust?'':`<span class="${p}-lust">${E(lust)}</span>${dot}`)+(sfw
       ?`<span class="${p}-empty" style="letter-spacing:2px;font-weight:700">N/A · SFW</span>`
       :`<span><i>POS</i>${E(sp)}</span>${dot}<span><i>CONDOM</i><span class="${p}-pill${con?' on':''}">${con?'ON':'OFF'}</span></span>${dot}<span${cfg.climax?` class="${p}-climax"`:''}>${E((raw('npcClimax')||'0')+' : '+(raw('pcClimax')||'0'))}</span>`);
     P.status+=`<div><div class="${p}-lbl">NSFW</div><div class="${p}-box" style="white-space:normal;display:flex;flex-direction:column;gap:8px"><div class="${p}-sex">${sex}</div></div></div>`;
@@ -678,12 +678,62 @@ const TDG_CFG={
 .tdg-empty{color:#6e5a5e}
 `};
 
+const SNA_CFG={
+  p:'sna',NPC:'透',PC:'小夜',icon:'🐉',title:'',nsfw:true,climax:true,noLust:true,tr:true,headEmo:true,
+  tabs:[['status','STATUS'],['interview','INT']],
+  on:'background:var(--acc);border-color:var(--acc);color:var(--ink);padding:7px 2px',
+  chips:a=>[['🖤',withPct(a.affection)],['🐰',String(a.relation||'').trim()||'-'],['💕',dPlus(a.daysTogether)]],
+  css:`@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css');
+.sna{--acc:#5b6ee1;--acc2:#9aa6f0;--bg:#07080d;--bg2:#0a0c12;--card:#0e1019;--card2:#0b0d15;--chip:#0e1019;--line:#1f2438;--line3:#323b62;--ink:#f2efe8;--ink2:#dde2f6;--txt:#bfc3d2;--mute:#848aa0;--dark:#0e1019;font-family:'Pretendard Variable',Pretendard,'맑은 고딕','Malgun Gothic',sans-serif;max-width:440px;margin:auto;box-sizing:border-box;word-break:keep-all;overflow-wrap:break-word;color:var(--txt);font-size:12px;line-height:normal;letter-spacing:0;text-align:left}
+.sna *{box-sizing:border-box}
+.sna-sum{display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;user-select:none;font-family:inherit;text-align:left}
+.sna-head{background:linear-gradient(165deg,#141a33 0%,#07080d 75%);padding:14px 18px;border-radius:3px;width:100%}
+.sna-htop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.sna-htop:last-child{margin-bottom:0}
+.sna-arrow{font-size:9px;color:var(--mute);flex-shrink:0}
+.sna-meta{font-size:11px;font-weight:bold;color:var(--txt);letter-spacing:-.2px;margin-bottom:4px}
+.sna-meta:last-child{margin-bottom:0}
+.sna-body{background:var(--bg);border-radius:0 0 3px 3px;overflow:hidden;border:1px solid var(--line);border-top:4px solid var(--acc);margin-top:0}
+.sna-inner{background:var(--bg2);padding:18px 14px;display:flex;flex-direction:column;gap:14px}
+.sna-chips{display:flex;gap:8px;flex-wrap:wrap;font-size:11px}
+.sna-chip{background:var(--chip);padding:4px 8px;border-radius:2px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);color:var(--ink2);font-weight:bold;font-size:11px}
+.sna-tabs{display:flex;gap:3px;align-items:flex-end}
+.sna-tab{flex:1 1 0;min-width:0;border:1px solid var(--line);border-bottom:0;background:var(--chip);color:var(--mute);font-family:inherit;font-weight:800;font-size:9px;letter-spacing:.8px;padding:5px 2px;border-radius:3px 3px 0 0;cursor:pointer;line-height:1.2}
+.sna-tabline{height:2px;background:var(--acc)}
+.sna-panel{border:1px solid var(--line);border-top:0;background:var(--card2);border-radius:0 0 3px 3px;padding:16px 14px;min-height:120px;font-size:11px;text-align:left}
+.sna-lbl{font-size:11px;color:var(--ink);font-weight:bold;margin-bottom:4px}
+.sna-box{font-size:11px;color:var(--txt);background:var(--bg2);border:1px solid var(--line);padding:6px 8px;border-radius:2px;line-height:1.5;white-space:pre-wrap}
+.sna-mind{font-size:11px;color:var(--ink2);line-height:1.5;background:var(--bg2);padding:10px;border:1px solid var(--line);border-radius:2px;border-left:3px solid var(--acc2);white-space:pre-wrap}
+.sna-num{display:flex;gap:8px;padding:1px 0;white-space:normal}
+.sna-num b{color:var(--acc2);flex-shrink:0}
+.sna-emo{display:flex;align-items:center;gap:5px;min-width:0}
+.sna-emo div{flex:0 1 auto;min-width:0;max-width:160px;overflow-wrap:anywhere;font-family:sans-serif;font-weight:bold;font-size:10.5px;line-height:1.3;text-align:center;padding:4px 9px;border-radius:2px}
+.sna-emo .c{background:var(--acc);color:var(--ink)}
+.sna-emo .u{background:var(--ink);color:var(--dark)}
+.sna-emo span{font-size:11px;color:var(--acc2);flex-shrink:0}
+.sna-sex{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;row-gap:2px;width:100%;text-align:right;line-height:1.7;color:var(--ink2)}
+.sna-dot{margin:0 6px;color:var(--mute)}
+.sna-sex i{font-style:normal;color:var(--mute);font-size:9.5px;font-weight:700;letter-spacing:.5px;margin-right:4px}
+.sna-pill{font-weight:800;font-size:10px;padding:1px 7px;border:1px solid var(--line3);color:var(--mute);border-radius:2px}
+.sna-pill.on{border-color:var(--acc2);color:var(--acc2);background:rgba(154,166,240,.12)}
+.sna-climax{color:var(--acc2);font-weight:800}
+.sna-q{color:var(--mute)}
+.sna-q b,.sna-a b{color:var(--acc2);margin-right:6px}
+.sna-a{font-size:12px;color:var(--ink2);font-weight:600;line-height:1.6}
+.sna-atr{color:var(--mute);padding-left:20px;margin-top:-6px}
+.sna-empty{color:#4f566a}
+`};
+
 /* ───────── 상태창 목록: 새 상태창은 여기에 한 줄 추가 ───────── */
+/* 다른 이름으로도 인식되는 상태창 (디자인 선택 목록에는 안 나옴) */
+const TPL_ALIAS={Shirasaya:'Shiina'};
 const TPL={
   Apogee:a=>apogeeHtml(a),
   SN:a=>boxHtml(SN_CFG,a),
   Amond:a=>boxHtml(AMD_CFG,a),
   Twodogs:a=>boxHtml(TDG_CFG,a),
+  Shiina:a=>boxHtml(SNA_CFG,a),
+  Shirasaya:a=>boxHtml(SNA_CFG,a),
 };
 
 function renderStatus(s){
@@ -862,7 +912,7 @@ document.querySelectorAll('.stab').forEach(b=>b.onclick=()=>{
 });
 (()=>{
   const sel=$('tpl');
-  sel.innerHTML='<option value="auto">자동 (태그 이름대로)</option>'+Object.keys(TPL).map(k=>`<option value="${k}">${k}</option>`).join('');
+  sel.innerHTML='<option value="auto">자동 (태그 이름대로)</option>'+Object.keys(TPL).filter(k=>!TPL_ALIAS[k]).map(k=>`<option value="${k}">${k}</option>`).join('');
   sel.addEventListener('change',()=>{force=sel.value;if(blocks.length)render()});
 })();
 (()=>{

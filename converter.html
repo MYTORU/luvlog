@@ -58,6 +58,18 @@ input[type=color]{width:100%;height:36px;padding:3px;border:1px solid var(--line
 .bub.R{border-radius:11px 0 11px 11px}
 .g-head{font-weight:700;color:var(--sub);margin:12px 0 4px}
 .g-head:first-child{margin-top:0}
+.nn-bulk{display:flex;gap:6px;margin-bottom:8px}
+.nn-bulk .btn{white-space:nowrap;flex-shrink:0}
+.nn-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.nn-row:last-child{border-bottom:0}
+.nn-q{color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:5px;line-height:1.5}
+.nn-in{display:flex;gap:6px;align-items:center}
+.nn-in input{flex:1}
+.nn-row.set .nn-in input{border-color:#b9d0ff;background:#f5f8ff}
+.nn-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.nn-chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 9px;font-size:11px;cursor:pointer;color:#55555a}
+.nn-chips button:hover{border-color:#b9d0ff;color:var(--blue-ink)}
+.nn-chips button.on{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
 .g-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
 .g-row .snip{grid-column:1/-1;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g-row.need .gn{border-color:var(--warn)}
@@ -118,6 +130,13 @@ input[type=range]{width:100%}
           <h3>대사 꾸미기 (전체 한 번에)</h3>
           <select id="gmode" aria-label="대사 꾸미기 전체"></select>
           <p class="hint">아래 등장인물마다 따로 바꿀 수도 있어요.</p>
+        </div>
+        <div class="sec" id="nn-sec" hidden>
+          <h3>이름 없는 대사 <span id="nn-count" style="font-weight:500"></span></h3>
+          <p class="hint" style="margin:0 0 8px">"대사"만 있는 줄이에요. 이름을 쓰면 <b>이름 | "대사"</b>로 바뀌어요. 비워두면 그대로 둬요.</p>
+          <div class="nn-bulk"><input type="text" id="nn-all" list="nn-names" placeholder="빈 칸 전부 이 이름으로"><button class="btn sm" id="nn-all-go" type="button">적용</button></div>
+          <div id="nn-list"></div>
+          <datalist id="nn-names"></datalist>
         </div>
         <div class="sec">
           <h3>등장인물</h3>
@@ -245,6 +264,10 @@ const PAL=['#ffb07c','#9ec5fe','#b8e6c9','#d7b8f5','#ffc6d9','#f6dd8f'];
 const NONAME='__noname__';
 let blocks=[],chars=new Map(),raw='',force='auto';
 let gmode=store.get('tc-gmode','colorbold');
+// 이름 없는 대사에 붙인 이름 (대사 내용 → 이름)
+let nnNames=store.get('tc-nn',{});
+let nnRecent=store.get('tc-nn-recent',[]);
+let lastNnSig=null;
 const savedChars=store.get('tc-chars',{});
 const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const E=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#039;').replace(/"/g,'&quot;');
@@ -895,15 +918,86 @@ function convert(){
   const src=$('src').value;
   store.set('tc-src',src);
   blocks=src.trim()?parse(src):[];
+  // "대사"만 있는 줄: 같은 대사가 여러 번 나와도 구분되게 몇 번째인지까지 열쇠로
+  const seen={};
+  blocks.forEach(b=>{
+    if(b.t!=='d')return;
+    if(b.n===NONAME||b.nn){
+      const k=b.l;seen[k]=(seen[k]||0)+1;
+      b.nn=k+'\u0001'+seen[k];
+      const nm=(nnNames[b.nn]||'').trim();
+      if(nm)b.n=nm;
+    }
+  });
   const next=new Map();let i=0;
   blocks.forEach(b=>{if(b.t==='d'&&!next.has(b.n)){next.set(b.n,chars.get(b.n)||(savedChars[b.n]?Object.assign({},savedChars[b.n]):{label:b.n===NONAME?'':b.n,color:PAL[i%PAL.length],size:12,mode:gmode,nc:false}));i++}});
   chars=next;
   const cs=[...chars.keys()].join('\u0001');
   if(cs!==lastCharSig){lastCharSig=cs;buildOptions();}
+  renderNN();
   const f=[...new Set(blocks.filter(b=>b.t==='st').map(b=>b.s.tag))];
   $('tplinfo').textContent=f.length?'찾은 상태창: '+f.join(', '):'상태창 태그를 찾지 못했어요.';
   render();
 }
+
+/* 이름 없는 대사 목록 */
+function nnKnown(){
+  const named=[...new Set(blocks.filter(b=>b.t==='d'&&!b.nn&&b.n!==NONAME).map(b=>b.n))];
+  const given=[...new Set(Object.values(nnNames).filter(Boolean))];
+  return [...new Set([...named,...given,...nnRecent])].slice(0,10);
+}
+function renderNN(){
+  const rows=blocks.filter(b=>b.t==='d'&&b.nn);
+  $('nn-sec').hidden=!rows.length;
+  const empty=rows.filter(b=>!(nnNames[b.nn]||'').trim()).length;
+  $('nn-count').textContent=rows.length?`· ${rows.length}줄${empty?` (빈 칸 ${empty})`:''}`:'';
+  const known=nnKnown();
+  $('nn-names').innerHTML=known.map(n=>`<option value="${E(n)}">`).join('');
+  const chipsHtml=v=>known.map(n=>`<button type="button" data-n="${E(n)}"${n===v?' class="on"':''}>${E(n)}</button>`).join('');
+  const sig=rows.map(b=>b.nn).join('\u0002');
+  if(sig!==lastNnSig){
+    lastNnSig=sig;
+    const box=$('nn-list');box.innerHTML='';
+    rows.forEach(b=>{
+      const r=document.createElement('div');r.className='nn-row';r.dataset.k=b.nn;
+      r.innerHTML='<div class="nn-q"></div><div class="nn-in"><input type="text" list="nn-names" placeholder="이름 (비우면 그대로)"></div><div class="nn-chips"></div>';
+      r.querySelector('.nn-q').textContent=b.l;
+      r.querySelector('input').value=(nnNames[b.nn]||'').trim();
+      box.appendChild(r);
+    });
+  }
+  // 입력칸은 건드리지 않고 표시랑 이름 단추만 맞춤 (쓰는 중인 칸이 안 날아가게)
+  document.querySelectorAll('#nn-list .nn-row').forEach(r=>{
+    const v=(nnNames[r.dataset.k]||'').trim();
+    r.classList.toggle('set',!!v);
+    r.querySelector('.nn-chips').innerHTML=chipsHtml(v);
+  });
+}
+function rememberName(v){v=(v||'').trim();if(!v)return;nnRecent=[v,...nnRecent.filter(x=>x!==v)].slice(0,12);store.set('tc-nn-recent',nnRecent);}
+let nnDeb;
+function setNN(k,v,now){
+  v=(v||'').trim();
+  if(v)nnNames[k]=v;else delete nnNames[k];
+  store.set('tc-nn',nnNames);
+  clearTimeout(nnDeb);
+  if(now)convert();else nnDeb=setTimeout(convert,350);
+}
+$('nn-list').addEventListener('input',e=>{const r=e.target.closest('.nn-row');if(r&&e.target.tagName==='INPUT')setNN(r.dataset.k,e.target.value)});
+$('nn-list').addEventListener('change',e=>{if(e.target.tagName==='INPUT')rememberName(e.target.value)});
+$('nn-list').addEventListener('click',e=>{
+  const x=e.target.closest('.nn-chips button');if(!x)return;
+  const r=x.closest('.nn-row'),inp=r.querySelector('input');
+  const v=x.classList.contains('on')?'':x.dataset.n;
+  inp.value=v;rememberName(v);setNN(r.dataset.k,v,true);
+});
+$('nn-all-go').onclick=()=>{
+  const v=$('nn-all').value.trim();if(!v){$('nn-all').focus();return}
+  document.querySelectorAll('#nn-list .nn-row').forEach(r=>{if(!(nnNames[r.dataset.k]||'').trim()){nnNames[r.dataset.k]=v;r.querySelector('input').value=v}});
+  $('nn-all').value='';store.set('tc-nn',nnNames);
+  rememberName(v);
+  convert();
+  flash($('nn-all-go'),'✓');
+};
 
 /* ───────── 옆 도구 ───────── */
 document.querySelectorAll('.stab').forEach(b=>b.onclick=()=>{
